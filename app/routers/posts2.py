@@ -3,23 +3,20 @@ from fastapi import FastAPI,Depends,HTTPException,status,APIRouter
 from .. import models,schemas,oauth2
 from ..database import engine,get_db
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List,Optional
 
 
 router=APIRouter(
     tags=['Posts2']
 )
 
-#to create the table automatically  
-models.Base.metadata.create_all(bind=engine)
-
 
 
 #retrieving the post
 
 @router.get("/posts2",response_model=List[schemas.PostResponse])
-def get_post(db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
-    posts=db.query(models.Post).all()  #query to fetch
+def get_post(db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user),limit:int=10,skip:int=0,search:Optional[str]=""):
+    posts=db.query(models.Post).filter(models.Post.title.contains(search)).limit(limit).offset(skip).all()  #query to fetch
     return posts
 
 @router.get("/posts2/myposts",response_model=List[schemas.PostResponse])
