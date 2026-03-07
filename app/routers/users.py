@@ -7,8 +7,6 @@ from .. import models,schemas,utils
 from typing import List
 
 
-
-
 router=APIRouter(
     prefix="/users",
     tags=['Users']
