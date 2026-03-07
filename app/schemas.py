@@ -2,7 +2,20 @@ from pydantic import BaseModel,EmailStr
 from datetime import datetime   
 from typing import Optional
 
+class Users(BaseModel):
+    email:EmailStr
+    password:str
 
+class UserResponse(BaseModel):
+    
+    email:EmailStr
+    id:int
+    created_at:datetime
+
+
+class UserAuth(BaseModel):
+    email:EmailStr
+    password:str
 
 class PostBase(BaseModel):
     title:str
@@ -19,25 +32,10 @@ class Post(PostBase):
 class PostResponse(PostBase):
     id:int
     created_at:datetime
+    owner_id: int
+    owner: UserResponse
     class Config:
         from_attributes=True
-
-
-
-class Users(BaseModel):
-    email:EmailStr
-    password:str
-
-class UserResponse(BaseModel):
-    
-    email:EmailStr
-    id:int
-    created_at:datetime
-
-
-class UserAuth(BaseModel):
-    email:EmailStr
-    password:str
 
 
 class Token(BaseModel):

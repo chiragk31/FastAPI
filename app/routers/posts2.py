@@ -22,6 +22,13 @@ def get_post(db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_curre
     posts=db.query(models.Post).all()  #query to fetch
     return posts
 
+@router.get("/posts2/myposts",response_model=List[schemas.PostResponse])
+def get_post_mypost(db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    posts=db.query(models.Post).filter(models.Post.owner_id==curr_user.id).all()  #query to fetch
+    return posts
+
+
+
 @router.get("/posts2/{id}")
 def get_post_by_id(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
     #filter===where of sql
@@ -39,8 +46,9 @@ def get_post_by_id(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oau
 
 @router.post("/posts2",response_model=schemas.PostResponse)
 def create_post(post:schemas.Post,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
-    print(user_id)
-    new_post=models.Post(**post.dict())
+    id=curr_user.id
+    
+    new_post=models.Post(owner_id=id,**post.dict())
     db.add(new_post)
     db.commit()
     db.refresh(new_post)
@@ -49,12 +57,13 @@ def create_post(post:schemas.Post,db:Session=Depends(get_db),curr_user:int = Dep
 
 @router.delete("/posts2/{id}")
 def del_post(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
-    post=db.query(models.Post).filter(models.Post.id==id)
+    post=db.query(models.Post).filter(models.Post.id==id).first()
 
-    if post.first()==None:
+    if not post:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail=f"Post with id:{id} is not found")
-        
-    post.delete(synchronize_session=False)
+    if post.owner_id!=curr_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail=f"Not authorized to perform requested actions")
+    db.delete(post)
     db.commit()
 
     return{"message":"post deleted"}
@@ -62,8 +71,10 @@ def del_post(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.ge
 @router.put("/posts2/{id}")
 def update_post(post:schemas.Post,id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
     posts=db.query(models.Post).filter(models.Post.id==id)
-    if posts.first()==None:
+    if not posts.first():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail=f"post does not exist")
+    if posts.first().owner_id!=curr_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail=f"Not authorized to perform requested actions")
     posts.update(post.dict(),synchronize_session=False)
     db.commit()
     return{"message":"updated post","data":posts.first()}
