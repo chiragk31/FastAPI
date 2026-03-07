@@ -1,0 +1,69 @@
+
+from fastapi import FastAPI,Depends,HTTPException,status,APIRouter
+from .. import models,schemas,oauth2
+from ..database import engine,get_db
+from sqlalchemy.orm import Session
+from typing import List
+
+
+router=APIRouter(
+    tags=['Posts2']
+)
+
+#to create the table automatically  
+models.Base.metadata.create_all(bind=engine)
+
+
+
+#retrieving the post
+
+@router.get("/posts2",response_model=List[schemas.PostResponse])
+def get_post(db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    posts=db.query(models.Post).all()  #query to fetch
+    return posts
+
+@router.get("/posts2/{id}")
+def get_post_by_id(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    #filter===where of sql
+    posts=db.query(models.Post).filter(models.Post.id==id).first()
+    #print(posts) to get the sql query
+    if not posts:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail=f"Post with id:{id} is not found")
+
+
+    return {"data":posts}
+
+
+
+#new_post=models.Post(title=post.title,content=post.content,published=post.published)
+
+@router.post("/posts2",response_model=schemas.PostResponse)
+def create_post(post:schemas.Post,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    print(user_id)
+    new_post=models.Post(**post.dict())
+    db.add(new_post)
+    db.commit()
+    db.refresh(new_post)
+    return new_post
+
+
+@router.delete("/posts2/{id}")
+def del_post(id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    post=db.query(models.Post).filter(models.Post.id==id)
+
+    if post.first()==None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail=f"Post with id:{id} is not found")
+        
+    post.delete(synchronize_session=False)
+    db.commit()
+
+    return{"message":"post deleted"}
+
+@router.put("/posts2/{id}")
+def update_post(post:schemas.Post,id:int,db:Session=Depends(get_db),curr_user:int = Depends(oauth2.get_current_user)):
+    posts=db.query(models.Post).filter(models.Post.id==id)
+    if posts.first()==None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail=f"post does not exist")
+    posts.update(post.dict(),synchronize_session=False)
+    db.commit()
+    return{"message":"updated post","data":posts.first()}
